@@ -8,6 +8,7 @@ mod dsp;
 mod engine;
 mod hiss;
 mod selftest;
+mod studio;
 mod tray;
 
 use windows::Win32::UI::WindowsAndMessaging::WM_APP;

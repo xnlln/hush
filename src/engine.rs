@@ -3,7 +3,7 @@
 //! One wakeup per 10 ms while someone is listening. When nobody is, the mic is
 //! closed completely and only a slow check for listeners remains.
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -18,6 +18,7 @@ use windows::core::{PCWSTR, Result, implement, w};
 use crate::WM_STATUS;
 use crate::devices::{self, Listeners};
 use crate::dsp::{DELAY, Denoiser, Drift, FRAME, Mode, RATE};
+use crate::studio::{Studio, Style};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
@@ -54,6 +55,9 @@ pub struct Stats {
 
 pub struct Shared {
     pub mode: AtomicU8,
+    pub style: AtomicU8,
+    /// Volume correction (dB, as bits) carried over between calls.
+    level: AtomicU32,
     /// Endpoint id; empty means the Windows default.
     pub mic: Mutex<String>,
     /// Play to the headphones instead of the cable.
@@ -68,10 +72,12 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(mode: Mode, mic: String, silent: bool) -> Result<Arc<Self>> {
+    pub fn new(mode: Mode, style: Style, mic: String, silent: bool) -> Result<Arc<Self>> {
         let wake = unsafe { CreateEventW(None, false, false, None)? };
         Ok(Arc::new(Self {
             mode: AtomicU8::new(mode as u8),
+            style: AtomicU8::new(style as u8),
+            level: AtomicU32::new(0f32.to_bits()),
             mic: Mutex::new(mic),
             monitor: AtomicBool::new(silent),
             silent,
@@ -304,6 +310,10 @@ fn stream(
 
         let _priority = Priority::new();
         let mut denoiser = Denoiser::new(Mode::from_u8(sh.mode.load(Relaxed)));
+        let mut studio = Studio::new(
+            Style::from_u8(sh.style.load(Relaxed)),
+            f32::from_bits(sh.level.load(Relaxed)),
+        );
         let mut drift = Drift::new();
         let mut frame = [0.0f32; FRAME];
         let mut filled = 0;
@@ -333,6 +343,7 @@ fn stream(
             }
 
             let mode = Mode::from_u8(sh.mode.load(Relaxed));
+            let style = Style::from_u8(sh.style.load(Relaxed));
             ready_audio.clear();
             let queued = if started { out.GetCurrentPadding()? } else { cushion };
             while capture.GetNextPacketSize()? > 0 {
@@ -347,7 +358,9 @@ fn stream(
                     if filled == FRAME {
                         filled = 0;
                         let t = Instant::now();
-                        denoiser.process(&mut frame, mode);
+                        let voice = denoiser.process(&mut frame, mode);
+                        studio.process(&mut frame, style, voice);
+                        sh.level.store(studio.level_db().to_bits(), Relaxed);
                         sh.stats.dsp_ns.fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
                         sh.stats.frames.fetch_add(1, Relaxed);
                         let step = drift.steer(queued as f64 - cushion as f64);
@@ -438,7 +451,7 @@ mod tests {
         }
     }
 
-    /// Needs VB-CABLE and a running, otherwise idle Hush. Acts like a call:
+    /// Needs VB-CABLE and a running Hush, ideally idle. Acts like a call:
     /// listens to the cable, checks levels only, and hangs up.
     #[test]
     #[ignore]
@@ -452,7 +465,8 @@ mod tests {
             let on_mic = Listeners::new(&en, &mic.id).unwrap();
             let on_cable = Listeners::new(&en, &cable.id).unwrap();
             println!("already listening to the cable: {}", on_cable.count().unwrap());
-            assert!(!on_cable.any().unwrap(), "another app is already on the cable");
+            // During a real call only the audio can be checked.
+            let shared = on_cable.any().unwrap();
             let idle = on_mic.count().unwrap();
 
             let c: IAudioClient =
@@ -501,8 +515,9 @@ mod tests {
             std::thread::sleep(LINGER + Duration::from_secs(2));
             println!("mic closed again: {}", on_mic.count().unwrap() == idle);
             assert!(!late, "dropout mid-call");
-            assert!(opened.is_some() && first_sound.is_some());
-            assert_eq!(on_mic.count().unwrap(), idle);
+            assert!(first_sound.is_some());
+            assert!(shared || opened.is_some());
+            assert!(shared || on_mic.count().unwrap() == idle);
         }
     }
 }

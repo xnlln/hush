@@ -77,7 +77,9 @@ impl Denoiser {
 
     /// Clean one frame of -1..1 samples in place. All gain changes are ramped
     /// across the frame, so switching modes mid-call doesn't click.
-    pub fn process(&mut self, frame: &mut [f32; FRAME], mode: Mode) {
+    ///
+    /// Returns whether speech is present, or `None` when off.
+    pub fn process(&mut self, frame: &mut [f32; FRAME], mode: Mode) -> Option<bool> {
         let (wet1, dry1) = mode.gains();
         let (wet0, dry0) = (self.wet, self.dry);
         let gate0 = self.gate;
@@ -113,6 +115,7 @@ impl Denoiser {
             frame[i] = out.clamp(-1.0, 1.0);
         }
         (self.wet, self.dry) = (wet1, dry1);
+        (mode != Mode::Off).then_some(self.hold > 0)
     }
 }
 
@@ -290,6 +293,18 @@ mod tests {
         for m in [Mode::Light, Mode::Normal, Mode::Strong] {
             let y: Vec<u8> = run(m, &x).iter().flat_map(|s| s.to_le_bytes()).collect();
             std::fs::write(format!("{}.{m:?}", std::env::var("HUSH_OUT").unwrap()), y).unwrap();
+        }
+        for style in crate::studio::Style::ALL {
+            let mut d = Denoiser::new(Mode::Normal);
+            let mut st = crate::studio::Studio::new(style, 0.0);
+            let mut y: Vec<u8> = Vec::new();
+            for c in x.chunks_exact(FRAME) {
+                let mut f: [f32; FRAME] = c.try_into().unwrap();
+                let voice = d.process(&mut f, Mode::Normal);
+                st.process(&mut f, style, voice);
+                y.extend(f.iter().flat_map(|s| s.to_le_bytes()));
+            }
+            std::fs::write(format!("{}.studio{style:?}", std::env::var("HUSH_OUT").unwrap()), y).unwrap();
         }
     }
 

@@ -16,7 +16,7 @@ your mic -> Hush -> CABLE Input  =>  CABLE Output -> Discord, games, OBS...
 ## Using it
 
 - **Left-click** the icon: noise removal on (green) or off (gray). Off passes your voice through unchanged, so calls carry on.
-- **Right-click**: strength, microphone, *Hear myself*, *Start with Windows*, quit.
+- **Right-click**: strength, studio sound, microphone, *Hear myself*, *Start with Windows*, quit.
 - **Orange icon**: something needs attention; hover to see what.
 
 | Strength | What it does |
@@ -24,6 +24,15 @@ your mic -> Hush -> CABLE Input  =>  CABLE Output -> Discord, games, OBS...
 | Light | Lowers noise by about 12 dB and keeps some room sound |
 | Normal | Removes as much noise as it can |
 | Strong | Also quiets the gaps between words, such as typing while you listen |
+
+| Studio sound | What it does |
+|---|---|
+| Off | Leaves your voice as it is |
+| Natural | Even volume and a bit more clarity |
+| Warm | Podcast: fuller lows, less boxiness, clearer |
+| Radio | Deep, bright and dense, for a radio host sound |
+
+All three presets even out your volume, soften harsh "s" sounds and stop you from clipping. They add no delay. In a new setup, give the volume a few seconds of talking to settle.
 
 Settings are saved in `hush.ini` next to the exe. After moving the exe, turn *Start with Windows* on again.
 
@@ -34,7 +43,7 @@ Measured on a Ryzen 5 5625U, release build:
 | | CPU (whole chip) | Private RAM |
 |---|---|---|
 | Nobody listening (mic closed) | about 0.01 % | 2.1 MB |
-| On a call | about 0.1 % | 2.5 MB |
+| On a call | about 0.1 to 0.2 % | 2.5 MB |
 
 Mic-to-output delay is about 43 ms, plus whatever VB-CABLE and the calling app add. Run `hush --selftest 20 | more` to measure your own PC; it uses the mic but plays only silence and saves nothing.
 
@@ -48,6 +57,7 @@ Mic-to-output delay is about 43 ms, plus whatever VB-CABLE and the calling app a
 
 - `hiss.rs` learns the steady background level and subtracts it. RNNoise tends to mistake hiss for speech, so this runs first.
 - `dsp.rs` runs [RNNoise](https://github.com/jneem/nnnoiseless), applies the strength, and corrects for the mic and cable clocks drifting apart.
+- `studio.rs` is the studio sound: rumble filter, auto level, EQ, de-esser, compressor and limiter.
 - `engine.rs` is the audio thread. It opens the mic only while a program is recording from the cable.
 - `devices.rs` finds microphones, the cable, and who is listening.
 - `tray.rs` and `config.rs` are the icon, menu and settings.
@@ -66,4 +76,4 @@ cargo test listener -- --ignored --nocapture
 cargo test cable_end -- --ignored --nocapture
 ```
 
-The second needs VB-CABLE, a running Hush, and no other app using the cable.
+The second needs VB-CABLE and a running Hush. It checks the mic opening and closing only if no other app is using the cable.

@@ -7,19 +7,21 @@ use windows::Win32::System::Registry::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::dsp::Mode;
+use crate::studio::Style;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Config {
     pub enabled: bool,
     /// Never `Off`; that's what `enabled` is for.
     pub strength: Mode,
+    pub style: Style,
     /// Endpoint id; empty means the Windows default.
     pub mic: String,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { enabled: true, strength: Mode::Normal, mic: String::new() }
+        Self { enabled: true, strength: Mode::Normal, style: Style::Off, mic: String::new() }
     }
 }
 
@@ -47,6 +49,9 @@ impl Config {
                 ("enabled", v) => c.enabled = v != "0",
                 ("strength", "light") => c.strength = Mode::Light,
                 ("strength", "strong") => c.strength = Mode::Strong,
+                ("studio", "natural") => c.style = Style::Natural,
+                ("studio", "warm") => c.style = Style::Warm,
+                ("studio", "radio") => c.style = Style::Radio,
                 ("mic", v) => c.mic = v.to_string(),
                 _ => {}
             }
@@ -60,7 +65,16 @@ impl Config {
             Mode::Strong => "strong",
             _ => "normal",
         };
-        format!("enabled={}\nstrength={strength}\nmic={}\n", self.enabled as u8, self.mic)
+        let studio = match self.style {
+            Style::Off => "off",
+            Style::Natural => "natural",
+            Style::Warm => "warm",
+            Style::Radio => "radio",
+        };
+        format!(
+            "enabled={}\nstrength={strength}\nstudio={studio}\nmic={}\n",
+            self.enabled as u8, self.mic
+        )
     }
 }
 
@@ -117,8 +131,11 @@ mod tests {
 
     #[test]
     fn round_trips() {
-        let c = Config { enabled: false, strength: Mode::Strong, mic: "{0.0.1}.{ab=c}".into() };
-        assert_eq!(Config::parse(&c.render()), c);
+        for style in Style::ALL {
+            let mic = "{0.0.1}.{ab=c}".into();
+            let c = Config { enabled: false, strength: Mode::Strong, style, mic };
+            assert_eq!(Config::parse(&c.render()), c);
+        }
     }
 
     #[test]

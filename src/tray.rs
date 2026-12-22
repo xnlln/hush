@@ -21,6 +21,7 @@ use crate::config::{self, Config};
 use crate::devices::{self, Endpoint};
 use crate::dsp::Mode;
 use crate::engine::{self, Shared, Status};
+use crate::studio::Style;
 use crate::{WM_HELLO, WM_STATUS, WM_TRAY};
 
 const CLASS: PCWSTR = w!("HushTrayWindow");
@@ -36,6 +37,9 @@ const ID_AUTOSTART: usize = 6;
 const ID_CABLE: usize = 7;
 const ID_PRIVACY: usize = 8;
 const ID_QUIT: usize = 9;
+/// Plus the style's number.
+const ID_STYLE: usize = 20;
+const ID_STYLE_LAST: usize = ID_STYLE + 3;
 const ID_MIC_DEFAULT: usize = 100;
 
 struct App {
@@ -97,7 +101,7 @@ pub fn run() -> Result<()> {
         )?;
 
         let config = Config::load();
-        let shared = Shared::new(config.mode(), config.mic.clone(), false)?;
+        let shared = Shared::new(config.mode(), config.style, config.mic.clone(), false)?;
         shared.hwnd.store(hwnd.0 as isize, Relaxed);
         APP.set(Some(App {
             shared: shared.clone(),
@@ -284,6 +288,18 @@ fn show_menu(hwnd: HWND) {
             let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, w!("Strength"));
         }
         if let Ok(sub) = CreatePopupMenu() {
+            let labels = [
+                "Off",
+                "Natural: even volume, a bit clearer",
+                "Warm: podcast",
+                "Radio: deep and punchy",
+            ];
+            for (style, label) in Style::ALL.into_iter().zip(labels) {
+                add(sub, ID_STYLE + style as usize, config.style == style, label);
+            }
+            let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, w!("Studio sound"));
+        }
+        if let Ok(sub) = CreatePopupMenu() {
             let chosen = mics.iter().any(|m| m.id == config.mic);
             add(sub, ID_MIC_DEFAULT, !chosen, "Windows default");
             for (i, m) in mics.iter().enumerate() {
@@ -333,6 +349,7 @@ fn command(hwnd: HWND, id: usize, mics: &[Endpoint]) {
             ID_LIGHT => a.config.strength = Mode::Light,
             ID_NORMAL => a.config.strength = Mode::Normal,
             ID_STRONG => a.config.strength = Mode::Strong,
+            ID_STYLE..=ID_STYLE_LAST => a.config.style = Style::from_u8((id - ID_STYLE) as u8),
             ID_MONITOR => {
                 a.shared.monitor.fetch_xor(true, Relaxed);
                 a.shared.wake();
@@ -348,6 +365,7 @@ fn command(hwnd: HWND, id: usize, mics: &[Endpoint]) {
             return true;
         }
         a.shared.mode.store(a.config.mode() as u8, Relaxed);
+        a.shared.style.store(a.config.style as u8, Relaxed);
         if a.config.mic != before.mic {
             *a.shared.mic.lock().unwrap() = a.config.mic.clone();
             a.shared.wake();

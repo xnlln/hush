@@ -10,6 +10,7 @@ use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 
 use crate::dsp::Mode;
 use crate::engine::{self, Shared};
+use crate::studio::Style;
 
 fn cpu_seconds() -> f64 {
     let (mut a, mut b, mut k, mut u) = <(FILETIME, FILETIME, FILETIME, FILETIME)>::default();
@@ -30,7 +31,7 @@ fn private_mb() -> f64 {
 }
 
 pub fn run(seconds: u64) {
-    let sh = Shared::new(Mode::Strong, String::new(), true).expect("event");
+    let sh = Shared::new(Mode::Strong, Style::Radio, String::new(), true).expect("event");
     let thread = std::thread::spawn({
         let sh = sh.clone();
         move || engine::run(sh)
