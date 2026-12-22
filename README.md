@@ -1,4 +1,6 @@
-# Hush
+<p align="center"><img src="assets/logo.svg" width="160" alt="Hush logo"></p>
+
+<h1 align="center">Hush</h1>
 
 A tiny background noise remover for your microphone on Windows 10/11. It lives in the tray and has no window.
 

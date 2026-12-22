@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
+  <title id="t">Hush: a microphone turning noise into a clean wave</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17332b"/>
+      <stop offset="1" stop-color="#0b1714"/>
+    </linearGradient>
+    <linearGradient id="mic" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5bf0a0"/>
+      <stop offset="1" stop-color="#23b863"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- noise in -->
+    <path d="M44 256 L58 222 L72 296 L86 204 L100 312 L114 228 L128 280 L142 256" stroke="#7d8f89" stroke-width="13"/>
+    <!-- clean voice out -->
+    <path d="M370 256 C382 212 394 212 406 256 S430 300 442 256 S460 226 468 256" stroke="#2ecc71" stroke-width="13"/>
+    <!-- stand -->
+    <path d="M176 244 V262 A80 80 0 0 0 336 262 V244 M256 342 V396 M208 396 H304" stroke="#e9f5ef" stroke-width="20"/>
+  </g>
+  <rect x="206" y="104" width="100" height="194" rx="50" fill="url(#mic)"/>
+  <!-- grille -->
+  <g stroke="#0b1714" stroke-opacity=".55" stroke-width="11" stroke-linecap="round">
+    <path d="M234 156 H278 M234 186 H278 M234 216 H278"/>
+  </g>
+</svg>
